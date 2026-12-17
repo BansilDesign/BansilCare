@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BansilCare</string>
+    <string name="accessibility_service_desc">Detects protected apps and phone Settings immediately to enforce AppLock and screen-time limits.</string>
+</resources>

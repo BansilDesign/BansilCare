@@ -1,0 +1,2 @@
+-keep class in.bansil.care.** { *; }
+-dontwarn com.google.android.gms.**
