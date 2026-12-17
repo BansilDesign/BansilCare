@@ -66,6 +66,5 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.play.services.nearby)
     implementation(libs.androidx.work.runtime)
-    implementation(libs.androidx.security.crypto)
-    implementation(libs.androidx.datastore)
 }
+
