@@ -20,6 +20,8 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
 
       - name: Generate Release Keystore (If Not Present)
         run: |
@@ -34,7 +36,8 @@ jobs:
           fi
 
       - name: Build Signed Release APK
-        run: ./gradlew assembleRelease
+        run: gradle assembleRelease
+
 
       - name: Upload BansilCare.apk Artifact
         uses: actions/upload-artifact@v4
