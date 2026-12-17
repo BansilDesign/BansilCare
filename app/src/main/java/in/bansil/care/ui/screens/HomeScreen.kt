@@ -1,5 +1,6 @@
 package `in`.bansil.care.ui.screens
 
+import androidx.compose.foundation.Image
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -54,20 +55,11 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text(
-                    text = "Bansil",
-                    color = TextPrimary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontStyle = FontStyle.Italic
-                )
-                Text(
-                    text = "CARE",
-                    color = WarmGold,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 3.sp
-                )
+                            Image(
+                painter = androidx.compose.ui.res.painterResource(id = `in`.bansil.care.R.drawable.bansilcare_logo),
+                contentDescription = "BansilCare Logo",
+                modifier = Modifier.height(44.dp)
+            )
             }
 
             Surface(
