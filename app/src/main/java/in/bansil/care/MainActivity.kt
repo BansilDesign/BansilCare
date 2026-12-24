@@ -66,6 +66,7 @@ fun BansilCareApp() {
             "feature/charging",
             "feature/speed",
             "feature/screentime"
+            "feature/live_indicators"
         )
     }
 
@@ -103,7 +104,7 @@ fun BansilCareApp() {
                 HomeDashboardScreen(
                     viewModel = dashboardViewModel,
                     onOpenSettings = {
-                        pendingNotice = "Settings & Permissions Centre scheduled in Phase 6"
+                        navController.navigate("feature/live_indicators")
                     }
                 )
             }
@@ -139,16 +140,30 @@ fun BansilCareApp() {
                 StorageCleanerScreen(onBack = { navController.popBackStack() })
             }
             composable("feature/battery") {
-                BatteryMonitorScreen(isChargingFocusMode = false, onBack = { navController.popBackStack() })
+                BatteryMonitorScreen(
+                    isChargingFocusMode = false,
+                    onOpenLiveIndicators = { navController.navigate("feature/live_indicators") },
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable("feature/charging") {
-                BatteryMonitorScreen(isChargingFocusMode = true, onBack = { navController.popBackStack() })
+                BatteryMonitorScreen(
+                    isChargingFocusMode = true,
+                    onOpenLiveIndicators = { navController.navigate("feature/live_indicators") },
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable("feature/speed") {
-                InternetSpeedScreen(onBack = { navController.popBackStack() })
+                InternetSpeedScreen(
+                    onOpenLiveIndicators = { navController.navigate("feature/live_indicators") },
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable("feature/screentime") {
                 ScreenTimeScreen(onBack = { navController.popBackStack() })
+            }
+            composable("feature/live_indicators") {
+                LiveIndicatorsSettingsScreen(onBack = { navController.popBackStack() })
             }
         }
     }

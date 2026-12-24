@@ -22,7 +22,11 @@ import `in`.bansil.care.core.design.components.LiquidGlassCard
 import kotlinx.coroutines.delay
 
 @Composable
-fun InternetSpeedScreen(onBack: () -> Unit) {
+fun InternetSpeedScreen(
+    onOpenLiveIndicators: () -> Unit,
+    onBack: () -> Unit
+) {
+
     val context = LocalContext.current
     val meter = remember { InternetSpeedMeter(context) }
 
@@ -156,5 +160,14 @@ fun InternetSpeedScreen(onBack: () -> Unit) {
                 }
             }
         }
-    }
-}
+
+        OutlinedButton(
+            onClick = onOpenLiveIndicators,
+            modifier = Modifier.fillMaxWidth(),
+            shape = BansilTokens.ShapeButton
+        ) {
+            Text(
+                text = "Configure Live Notification & Floating Indicator",
+                color = BansilColors.PrimaryYellow
+            )
+        }

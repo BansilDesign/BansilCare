@@ -28,6 +28,7 @@ import java.util.Locale
 @Composable
 fun BatteryMonitorScreen(
     isChargingFocusMode: Boolean = false,
+    onOpenLiveIndicators: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -199,6 +200,16 @@ fun BatteryMonitorScreen(
                 }
             }
         }
+                OutlinedButton(
+                    onClick = onOpenLiveIndicators,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = BansilTokens.ShapeButton
+                ) {
+                    Text(
+                        text = "Configure Live Notification & Floating Indicator",
+                        color = BansilColors.PrimaryYellow
+                    )
+                }
 
         Spacer(modifier = Modifier.height(84.dp))
     }
