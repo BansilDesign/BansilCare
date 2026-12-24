@@ -31,7 +31,7 @@ enum class FileCategory(val label: String) {
 
 data class ScannedFileItem(
     val id: Long,
-    val contentUri: Uri,
+    val contentUri: Uri?,
     val displayName: String,
     val relativeLocation: String,
     val sizeBytes: Long,
@@ -159,10 +159,10 @@ class StorageScannerEngine(private val context: Context) {
         }
     }
 
-    private fun computePartialSha256(uri: Uri?, sizeBytes: Long): String? {
+   private fun computePartialSha256(uri: Uri?, sizeBytes: Long): String? {
     if (uri == null) return null
     return try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
+        context.contentResolver.openInputStream(uri)?.use { stream ->
                 val digest = MessageDigest.getInstance("SHA-256")
                 val head = ByteArray(65536)
                 val readHead = stream.read(head)
