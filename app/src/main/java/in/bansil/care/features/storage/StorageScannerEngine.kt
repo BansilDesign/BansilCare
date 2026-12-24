@@ -159,8 +159,9 @@ class StorageScannerEngine(private val context: Context) {
         }
     }
 
-    private fun computePartialSha256(uri: Uri, sizeBytes: Long): String? {
-        return try {
+    private fun computePartialSha256(uri: Uri?, sizeBytes: Long): String? {
+    if (uri == null) return null
+    return try {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 val digest = MessageDigest.getInstance("SHA-256")
                 val head = ByteArray(65536)

@@ -128,15 +128,18 @@ fun StorageCleanerScreen(onBack: () -> Unit) {
         if (targets.isEmpty()) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val pi = MediaStore.createDeleteRequest(context.contentResolver, targets.map { it.contentUri })
+            val pi = MediaStore.createDeleteRequest(context.contentResolver, targets.mapNotNull { it.contentUri })
             deleteRequestLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
         } else {
             var deleted = 0
-            targets.forEach { item ->
+                       targets.forEach { item ->
                 try {
-                    if (context.contentResolver.delete(item.contentUri, null, null) > 0) deleted++
+                    item.contentUri?.let { uri ->
+                        if (context.contentResolver.delete(uri, null, null) > 0) deleted++
+                    }
                 } catch (_: Exception) { }
             }
+
             allItems = allItems.filterNot { it.id in selectedIds }
             selectedIds = emptySet()
             statusMessage = "Deleted $deleted file(s)."
