@@ -21,8 +21,13 @@ import `in`.bansil.care.core.design.BansilCareTheme
 import `in`.bansil.care.core.design.BansilColors
 import `in`.bansil.care.core.design.components.BansilBottomBar
 import `in`.bansil.care.core.design.components.PrimaryTab
+import `in`.bansil.care.features.battery.BatteryMonitorScreen
 import `in`.bansil.care.features.dashboard.DashboardViewModel
 import `in`.bansil.care.features.dashboard.HomeDashboardScreen
+import `in`.bansil.care.features.diagnostics.SystemDiagnosticsScreen
+import `in`.bansil.care.features.internet.InternetSpeedScreen
+import `in`.bansil.care.features.screentime.ScreenTimeScreen
+import `in`.bansil.care.features.storage.StorageCleanerScreen
 import `in`.bansil.care.features.tools.ToolsMenuScreen
 
 class MainActivity : ComponentActivity() {
@@ -52,6 +57,18 @@ fun BansilCareApp() {
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingNotice by remember { mutableStateOf<String?>(null) }
 
+    val implementedRoutes = remember {
+        setOf(
+            "feature/diagnostics",
+            "feature/ram",
+            "feature/storage",
+            "feature/battery",
+            "feature/charging",
+            "feature/speed",
+            "feature/screentime"
+        )
+    }
+
     LaunchedEffect(pendingNotice) {
         pendingNotice?.let {
             snackbarHostState.showSnackbar(it)
@@ -63,16 +80,18 @@ fun BansilCareApp() {
         containerColor = BansilColors.PrimaryBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            BansilBottomBar(
-                currentRoute = currentRoute,
-                onSelectTab = { tab ->
-                    navController.navigate(tab.route) {
-                        popUpTo(PrimaryTab.HOME.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+            if (currentRoute in PrimaryTab.entries.map { it.route }) {
+                BansilBottomBar(
+                    currentRoute = currentRoute,
+                    onSelectTab = { tab ->
+                        navController.navigate(tab.route) {
+                            popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     ) { innerPadding ->
         NavHost(
@@ -84,22 +103,52 @@ fun BansilCareApp() {
                 HomeDashboardScreen(
                     viewModel = dashboardViewModel,
                     onOpenSettings = {
-                        pendingNotice = "Settings & Permissions Centre scheduled in Phase 2"
+                        pendingNotice = "Settings & Permissions Centre scheduled in Phase 6"
                     }
                 )
             }
             composable(PrimaryTab.TOOLS.route) {
                 ToolsMenuScreen(
                     onSelectFeature = { feature ->
-                        pendingNotice = "${feature.title} module queued for upcoming phase"
+                        if (feature.route in implementedRoutes) {
+                            navController.navigate(feature.route)
+                        } else {
+                            pendingNotice = "${feature.title} unlocks in Phase 3–5"
+                        }
                     }
                 )
             }
             composable(PrimaryTab.REPORTS.route) {
-                PhaseStatusContainer("Reports & Usage Analytics", "Screen Time & Battery analytics unlock in Phase 2.")
+                ScreenTimeScreen(onBack = { navController.navigate(PrimaryTab.HOME.route) })
             }
             composable(PrimaryTab.PROFILE.route) {
-                PhaseStatusContainer("BansilCare Profile & Security", "Permissions Centre, Backup & Signing Info unlock in Phase 2.")
+                PhaseStatusContainer(
+                    title = "BansilCare Profile & Security",
+                    subtitle = "AppLock, Privacy Vault & Permissions Centre unlock in Phase 3."
+                )
+            }
+
+            // Phase 2 Implemented Routes
+            composable("feature/diagnostics") {
+                SystemDiagnosticsScreen(isRamFocusMode = false, onBack = { navController.popBackStack() })
+            }
+            composable("feature/ram") {
+                SystemDiagnosticsScreen(isRamFocusMode = true, onBack = { navController.popBackStack() })
+            }
+            composable("feature/storage") {
+                StorageCleanerScreen(onBack = { navController.popBackStack() })
+            }
+            composable("feature/battery") {
+                BatteryMonitorScreen(isChargingFocusMode = false, onBack = { navController.popBackStack() })
+            }
+            composable("feature/charging") {
+                BatteryMonitorScreen(isChargingFocusMode = true, onBack = { navController.popBackStack() })
+            }
+            composable("feature/speed") {
+                InternetSpeedScreen(onBack = { navController.popBackStack() })
+            }
+            composable("feature/screentime") {
+                ScreenTimeScreen(onBack = { navController.popBackStack() })
             }
         }
     }
