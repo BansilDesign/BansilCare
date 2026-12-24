@@ -1,5 +1,6 @@
 package `in`.bansil.care
 
+import `in`.bansil.care.features.livemonitor.LiveIndicatorsSettingsScreen
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -65,10 +66,11 @@ fun BansilCareApp() {
             "feature/battery",
             "feature/charging",
             "feature/speed",
-            "feature/screentime"
+            "feature/screentime",
             "feature/live_indicators"
         )
     }
+
 
     LaunchedEffect(pendingNotice) {
         pendingNotice?.let {

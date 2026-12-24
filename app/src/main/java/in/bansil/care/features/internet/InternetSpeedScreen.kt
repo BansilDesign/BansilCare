@@ -171,3 +171,5 @@ fun InternetSpeedScreen(
                 color = BansilColors.PrimaryYellow
             )
         }
+    }
+}
