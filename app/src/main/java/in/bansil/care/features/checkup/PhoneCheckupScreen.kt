@@ -309,9 +309,10 @@ Text(count.toString(), style = MaterialTheme.typography.titleMedium, fontWeight 
 }
 @Composable
 private fun CheckGrid4Column(
-items: List,
-onItemClick: (DiagnosticCheckItem) -> Unit
+    items: List<DiagnosticCheckItem>,
+    onItemClick: (DiagnosticCheckItem) -> Unit
 ) {
+
 Column(verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceSM)) {
 items.chunked(4).forEach { rowItems ->
 Row(
