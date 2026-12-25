@@ -247,13 +247,13 @@ selectedPackages = if (isChecked) selectedPackages + item.packageName else selec
 },
 colors = CheckboxDefaults.colors(checkedColor = BansilColors.PrimaryYellow)
 )
-if (iconBitmap != null) {
-Image(
-bitmap = iconBitmap,
-contentDescription = null,
-modifier = Modifier.size(34.dp).clip(BansilTokens.ShapeSM)
-)
-} else {
+                            if (iconBitmap != null) {
+                                Image(
+                                    bitmap = iconBitmap,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(34.dp).clip(BansilTokens.ShapeContainer)
+                                )
+                            } else {
 Icon(Icons.Outlined.Apps, contentDescription = null, tint = BansilColors.PrimaryYellow, modifier = Modifier.size(34.dp))
 }
 Column(modifier = Modifier.weight(1f)) {
