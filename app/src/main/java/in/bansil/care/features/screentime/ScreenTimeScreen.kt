@@ -2,46 +2,57 @@ package `in`.bansil.care.features.screentime
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import `in`.bansil.care.core.design.BansilColors
 import `in`.bansil.care.core.design.BansilTokens
 import `in`.bansil.care.core.design.components.LiquidGlassCard
+import `in`.bansil.care.features.livemonitor.LiveIndicatorConfig
+import `in`.bansil.care.features.livemonitor.LiveMonitorPreferencesRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
 fun ScreenTimeScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val engine = remember { ScreenTimeEngine(context) }
+    val prefsRepo = remember { LiveMonitorPreferencesRepository(context) }
+    val config by prefsRepo.configFlow.collectAsState(initial = LiveIndicatorConfig())
 
     var hasPermission by remember { mutableStateOf(engine.hasUsagePermission()) }
     var selectedWindow by remember { mutableStateOf(UsageWindow.TODAY) }
-    var excludeDeskClock by remember { mutableStateOf(true) }
     var report by remember { mutableStateOf<ScreenTimeReport?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         hasPermission = engine.hasUsagePermission()
     }
 
-    LaunchedEffect(hasPermission, selectedWindow, excludeDeskClock) {
+    LaunchedEffect(hasPermission, selectedWindow, config.excludeDeskClockFromScreenTime) {
         if (hasPermission) {
             report = withContext(Dispatchers.IO) {
-                engine.queryReport(selectedWindow, excludeDeskClock)
+                engine.queryReport(selectedWindow, config.excludeDeskClockFromScreenTime)
             }
         }
     }
@@ -103,7 +114,7 @@ fun ScreenTimeScreen(onBack: () -> Unit) {
                 }
             }
 
-            // Summary Header Card
+            // Summary Header Card with Persisted Desk Clock Exclusion Toggle
             report?.let { data ->
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceXS)) {
@@ -132,17 +143,25 @@ fun ScreenTimeScreen(onBack: () -> Unit) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Exclude BansilCare AOD / Desk Clock", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "Exclude BansilCare AOD / Desk Clock",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
                             Switch(
-                                checked = excludeDeskClock,
-                                onCheckedChange = { excludeDeskClock = it },
+                                checked = config.excludeDeskClockFromScreenTime,
+                                onCheckedChange = { checked ->
+                                    scope.launch {
+                                        prefsRepo.update { it.copy(excludeDeskClockFromScreenTime = checked) }
+                                    }
+                                },
                                 colors = SwitchDefaults.colors(checkedTrackColor = BansilColors.PrimaryYellow)
                             )
                         }
                     }
                 }
 
-                // Per-App Breakdown List
+                // Per-App Breakdown List with Cached Launcher Icons
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceXS),
@@ -150,29 +169,74 @@ fun ScreenTimeScreen(onBack: () -> Unit) {
                 ) {
                     items(data.appBreakdown, key = { it.packageName }) { app ->
                         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceXXS)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(BansilTokens.SpaceSM)
+                            ) {
+                                AppPackageIcon(packageName = app.packageName)
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceXXS)
                                 ) {
-                                    Text(app.appName, style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        text = "${ScreenTimeEngine.formatDuration(app.foregroundMillis)} (${(app.usagePercentage * 100).toInt()}%)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = BansilColors.PrimaryYellow
-                                    )
-                                }
-                                LinearProgressIndicator(
-                                    progress = { app.usagePercentage.coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth().height(4.dp),
-                                    color = BansilColors.PrimaryYellow,
-                                    trackColor = BansilColors.SecondarySurface
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = app.appName,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f).padding(end = BansilTokens.SpaceXS)
+                                        )
+                                        Text(
+text = "${ScreenTimeEngine.formatDuration(app.foregroundMillis)} (${(app.usagePercentage * 100).toInt()}%)",
+style = MaterialTheme.typography.titleMedium,
+color = BansilColors.PrimaryYellow
+)
+}
+LinearProgressIndicator(
+progress = { app.usagePercentage.coerceIn(0f, 1f) },
+modifier = Modifier.fillMaxWidth().height(4.dp),
+color = BansilColors.PrimaryYellow,
+trackColor = BansilColors.SecondarySurface
+)
+}
+}
+}
+}
+}
+}
+}
+}
+}
+@Composable
+private fun AppPackageIcon(packageName: String) {
+val context = LocalContext.current
+val iconBitmap = remember(packageName) {
+runCatching {
+context.packageManager
+.getApplicationIcon(packageName)
+.toBitmap(width = 72, height = 72)
+.asImageBitmap()
+}.getOrNull()
+}
+if (iconBitmap != null) {
+Image(
+bitmap = iconBitmap,
+contentDescription = null,
+modifier = Modifier
+.size(36.dp)
+.clip(BansilTokens.ShapeSM)
+)
+} else {
+Icon(
+imageVector = Icons.Outlined.Apps,
+contentDescription = null,
+tint = BansilColors.PrimaryYellow,
+modifier = Modifier.size(36.dp)
+)
+}
 }

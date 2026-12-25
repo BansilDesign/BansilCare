@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Process
 import java.util.Calendar
-import java.util.Locale
 
 data class AppUsageEntry(
     val packageName: String,
@@ -40,7 +39,7 @@ class ScreenTimeEngine(private val context: Context) {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
-    fun queryReport(window: UsageWindow, excludeSelfPackage: Boolean = true): ScreenTimeReport {
+    suspend fun queryReport(window: UsageWindow, excludeDeskClockOnly: Boolean = false): ScreenTimeReport {
         val now = System.currentTimeMillis()
         val startMs = computeWindowStartMillis(now, window.daysBack)
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
@@ -82,9 +81,19 @@ class ScreenTimeEngine(private val context: Context) {
             }
         }
 
-        if (excludeSelfPackage) {
-            accumulatedMillis.remove(context.packageName)
-            accumulatedMillis.remove("${context.packageName}.debug")
+        // Subtract ONLY recorded Desk Clock / AOD sessions, keeping normal BansilCare usage intact
+        if (excludeDeskClockOnly) {
+            val deskClockMillis = DeskClockSessionTracker.getDeskClockDurationInWindow(context, startMs, now)
+            listOf(context.packageName, "${context.packageName}.debug").forEach { pkgKey ->
+                accumulatedMillis[pkgKey]?.let { currentMs ->
+                    val remaining = (currentMs - deskClockMillis).coerceAtLeast(0L)
+                    if (remaining >= 1000L) {
+                        accumulatedMillis[pkgKey] = remaining
+                    } else {
+                        accumulatedMillis.remove(pkgKey)
+                    }
+                }
+            }
         }
 
         val filtered = accumulatedMillis.filterValues { it >= 1000L }

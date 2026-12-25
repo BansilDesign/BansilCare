@@ -34,7 +34,10 @@ object FeatureRegistry {
         // DEVICE CARE
         FeatureEntry("diagnostics", "feature/diagnostics", ToolCategory.DEVICE_CARE, "System Diagnostics", "Hardware sensors, CPU & OS health check", Icons.Outlined.MonitorHeart),
         FeatureEntry("ram_monitor", "feature/ram", ToolCategory.DEVICE_CARE, "RAM Monitor", "Live memory allocation & process telemetry", Icons.Outlined.Memory),
+        FeatureEntry("ram_optimizer", "feature/ram_optimizer", ToolCategory.DEVICE_CARE, "RAM Optimization", "Optimize Now, Max Optimization & memory audit", Icons.Outlined.Bolt),
         FeatureEntry("storage_cleaner", "feature/storage", ToolCategory.DEVICE_CARE, "Storage Cleaner", "Large files, leftover APKs & duplicate finder", Icons.Outlined.CleaningServices),
+        FeatureEntry("cache_cleaner", "feature/cache_cleaner", ToolCategory.DEVICE_CARE, "Clear App Cache", "Scan & clean accessible application cache", Icons.Outlined.DeleteSweep),
+        FeatureEntry("phone_checkup", "feature/checkup", ToolCategory.DEVICE_CARE, "Phone Checkup", "20-point automatic & interactive hardware diagnostics", Icons.Outlined.FactCheck),
 
         // BATTERY
         FeatureEntry("battery_health", "feature/battery", ToolCategory.BATTERY, "Battery Health", "Voltage, temperature & cell condition", Icons.Outlined.BatteryChargingFull),

@@ -30,6 +30,9 @@ import `in`.bansil.care.features.internet.InternetSpeedScreen
 import `in`.bansil.care.features.screentime.ScreenTimeScreen
 import `in`.bansil.care.features.storage.StorageCleanerScreen
 import `in`.bansil.care.features.tools.ToolsMenuScreen
+import `in`.bansil.care.features.cachecleaner.AppCacheCleanerScreen
+import `in`.bansil.care.features.ramoptimizer.RamOptimizerScreen
+import `in`.bansil.care.features.checkup.PhoneCheckupScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,7 +65,10 @@ fun BansilCareApp() {
         setOf(
             "feature/diagnostics",
             "feature/ram",
+            "feature/ram_optimizer",
             "feature/storage",
+            "feature/cache_cleaner",
+            "feature/checkup",
             "feature/battery",
             "feature/charging",
             "feature/speed",
@@ -129,6 +135,15 @@ fun BansilCareApp() {
                     title = "BansilCare Profile & Security",
                     subtitle = "AppLock, Privacy Vault & Permissions Centre unlock in Phase 3."
                 )
+            }
+            composable("feature/ram_optimizer") {
+                RamOptimizerScreen(onBack = { navController.popBackStack() })
+            }
+            composable("feature/cache_cleaner") {
+                AppCacheCleanerScreen(onBack = { navController.popBackStack() })
+            }
+            composable("feature/checkup") {
+                PhoneCheckupScreen(onBack = { navController.popBackStack() })
             }
 
             // Phase 2 Implemented Routes
