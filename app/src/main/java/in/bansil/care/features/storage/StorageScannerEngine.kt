@@ -247,70 +247,70 @@ class StorageScannerEngine(private val context: Context) {
             currentCoroutineContext().ensureActive()
             val byHash = mutableMapOf<String, MutableList<Long>>()
             for (item in group) {
-val hash = computePartialSha256(item.contentUri, item.sizeBytes) ?: continue
-byHash.getOrPut(hash) { mutableListOf() }.add(item.id)
-}
-byHash.values.filter { it.size > 1 }.forEach { ids -> duplicateIds.addAll(ids) }
-}
-return items.map { item ->
-if (item.id in duplicateIds) item.copy(category = FileCategory.DUPLICATE) else item
-}
-}
-private fun computePartialSha256(uri: Uri?, sizeBytes: Long): String? {
-if (uri == null) return null
-return try {
-context.contentResolver.openInputStream(uri)?.use { stream ->
-val digest = MessageDigest.getInstance("SHA-256")
-val head = ByteArray(65536)
-val readHead = stream.read(head)
-if (readHead > 0) digest.update(head, 0, readHead)
-digest.update(sizeBytes.toString().toByteArray())
-digest.digest().joinToString("") { "%02x".format(it) }
-}
-} catch (_: Exception) {
-null
-}
-}
-companion object {
-fun classifyFile(
-name: String,
-mimeType: String,
-relativePath: String,
-lastModifiedSec: Long,
-oldThresholdSec: Long
-): FileCategory {
-val lowerName = name.lowercase()
-return when {
-lowerName.endsWith(".apk") || mimeType == "application/vnd.android.package-archive" ->
-FileCategory.APK_INSTALLER
-relativePath.startsWith("Download", ignoreCase = true) ->
-FileCategory.DOWNLOAD
-lastModifiedSec in 1 until oldThresholdSec ->
-FileCategory.OLD_FILE
-else ->
-FileCategory.LARGE_FILE
-}
-}
-fun filterAndSortItems(
-items: List,
-tier: StorageFilterTier,
-categoryFilter: FileCategory?,
-sortOption: StorageSortOption
-): List {
-val filtered = items.filter { item ->
-item.sizeBytes >= tier.minBytes && (categoryFilter == null || item.category == categoryFilter)
-}
-return when (sortOption) {
-StorageSortOption.SIZE_DESC -> filtered.sortedByDescending { it.sizeBytes }
-StorageSortOption.NAME_ASC -> filtered.sortedBy { it.displayName.lowercase() }
-StorageSortOption.TYPE_ASC -> filtered.sortedBy { it.mimeType.lowercase() }
-StorageSortOption.DATE_DESC -> filtered.sortedByDescending { it.lastModifiedSeconds }
-}
-}
-fun filterItems(
-items: List,
-tier: StorageFilterTier,
-categoryFilter: FileCategory?
-): List = filterAndSortItems(items, tier, categoryFilter, StorageSortOption.SIZE_DESC)
-}
+            val hash = computePartialSha256(item.contentUri, item.sizeBytes) ?: continue
+            byHash.getOrPut(hash) { mutableListOf() }.add(item.id)
+        }
+            byHash.values.filter { it.size > 1 }.forEach { ids -> duplicateIds.addAll(ids) }
+        }
+            return items.map { item ->
+            if (item.id in duplicateIds) item.copy(category = FileCategory.DUPLICATE) else item
+        }
+    }
+    private fun computePartialSha256(uri: Uri?, sizeBytes: Long): String? {
+        if (uri == null) return null
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+            val digest = MessageDigest.getInstance("SHA-256")
+            val head = ByteArray(65536)
+            val readHead = stream.read(head)
+            if (readHead > 0) digest.update(head, 0, readHead)
+            digest.update(sizeBytes.toString().toByteArray())
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }
+         } catch (_: Exception) {
+        null
+        }
+    }
+        companion object {
+        fun classifyFile(
+        name: String,
+        mimeType: String,
+        relativePath: String,
+        lastModifiedSec: Long,
+        oldThresholdSec: Long
+        ): FileCategory {
+        val lowerName = name.lowercase()
+        return when {
+        lowerName.endsWith(".apk") || mimeType == "application/vnd.android.package-archive" ->
+        FileCategory.APK_INSTALLER
+        relativePath.startsWith("Download", ignoreCase = true) ->
+        FileCategory.DOWNLOAD
+        lastModifiedSec in 1 until oldThresholdSec ->
+        FileCategory.OLD_FILE
+        else ->
+        FileCategory.LARGE_FILE
+     }
+    }
+    fun filterAndSortItems(
+        items: List,
+        tier: StorageFilterTier,
+        categoryFilter: FileCategory?,
+        sortOption: StorageSortOption
+        ): List {
+            val filtered = items.filter { item ->
+            item.sizeBytes >= tier.minBytes && (categoryFilter == null || item.category == categoryFilter)
+        }
+            return when (sortOption) {
+            StorageSortOption.SIZE_DESC -> filtered.sortedByDescending { it.sizeBytes }
+            StorageSortOption.NAME_ASC -> filtered.sortedBy { it.displayName.lowercase() }
+            StorageSortOption.TYPE_ASC -> filtered.sortedBy { it.mimeType.lowercase() }
+            StorageSortOption.DATE_DESC -> filtered.sortedByDescending { it.lastModifiedSeconds }
+        }
+    }
+            fun filterItems(
+            items: List<ScannedFileItem>,
+            tier: StorageFilterTier,
+            categoryFilter: FileCategory?
+        ): List<ScannedFileItem> = filterAndSortItems(items, tier, categoryFilter, StorageSortOption.SIZE_DESC)
+    }
 }

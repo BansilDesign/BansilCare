@@ -329,7 +329,7 @@ it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
 it.type == AudioDeviceInfo.TYPE_USB_HEADSET
 }
 }
-fun buildShareableReportText(checks: List, summary: CheckupScoreSummary): String {
+fun buildShareableReportText(checks: List<DiagnosticCheckItem>, summary: CheckupScoreSummary): String {
 val timestamp = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US).format(Date())
 return buildString {
 appendLine("BansilCare Phone Checkup Report")
@@ -343,7 +343,7 @@ appendLine("[${c.status.label}] ${c.title}: ${c.detail}")
 }
 }
 companion object {
-fun calculateSummary(checks: List): CheckupScoreSummary {
+fun calculateSummary(checks: List<DiagnosticCheckItem>): CheckupScoreSummary {
 val normal = checks.count { it.status == CheckStatus.NORMAL }
 val issues = checks.count { it.status == CheckStatus.ISSUE_DETECTED }
 val notTested = checks.count { it.status == CheckStatus.NOT_TESTED || it.status == CheckStatus.PERMISSION_REQUIRED || it.status == CheckStatus.IN_PROGRESS }
@@ -358,7 +358,7 @@ notTestedCount = notTested,
 unsupportedCount = unsupported
 )
 }
-val defaultFaqs: List = listOf(
+val defaultFaqs: List<CheckupFaqItem> = listOf(
 CheckupFaqItem("Why is my battery draining quickly?", "High screen brightness, weak cellular signal, 5G scanning, and background location apps are top causes. Check Battery Usage in Settings and enable Battery Saver when needed."),
 CheckupFaqItem("Why is my phone heating?", "Heavy gaming, fast charging, direct sunlight, or sustained camera/5G use raise battery temperature. Pause charging during intensive tasks and remove thick cases while cooling."),
 CheckupFaqItem("Why is my Wi-Fi unstable?", "Router channel congestion, weak 5 GHz range, or outdated router firmware often cause drops. Toggle Wi-Fi OFF/ON or switch closer to the access point."),
