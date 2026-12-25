@@ -224,13 +224,14 @@ context.packageManager
 }.getOrNull()
 }
 if (iconBitmap != null) {
-Image(
-bitmap = iconBitmap,
-contentDescription = null,
-modifier = Modifier
-.size(36.dp)
-.clip(BansilTokens.ShapeSM)
-)
+        Image(
+            bitmap = iconBitmap,
+            contentDescription = null,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(BansilTokens.ShapeContainer)
+        )
+
 } else {
 Icon(
 imageVector = Icons.Outlined.Apps,

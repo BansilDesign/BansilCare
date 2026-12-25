@@ -202,11 +202,11 @@ SpeedDisplayFormat.DOWN_ONLY -> "↓ $down"
 SpeedDisplayFormat.UP_ONLY -> "↑ $up"
 }
 }
-fun formatChargingLine(snapshot: BatteryTelemetrySnapshot, config: LiveIndicatorConfig): String {
-val parts = mutableListOf()
-if (config.showBatteryPercentage) {
-parts.add("${snapshot.percentage}%")
-}
+    fun formatChargingLine(snapshot: BatteryTelemetrySnapshot, config: LiveIndicatorConfig): String {
+        val parts = mutableListOf<String>()
+        if (config.showBatteryPercentage) {
+        parts.add("${snapshot.percentage}%")
+    }
 parts.add(snapshot.statusLabel)
 if (config.showChargingPower) {
 if (snapshot.voltageVolts > 0f && snapshot.currentMilliamps != 0) {
