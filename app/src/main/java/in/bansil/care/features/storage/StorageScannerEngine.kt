@@ -291,23 +291,24 @@ class StorageScannerEngine(private val context: Context) {
         FileCategory.LARGE_FILE
      }
     }
-    fun filterAndSortItems(
-        items: List,
-        tier: StorageFilterTier,
-        categoryFilter: FileCategory?,
-        sortOption: StorageSortOption
-        ): List {
+        fun filterAndSortItems(
+            items: List<ScannedFileItem>,
+            tier: StorageFilterTier,
+            categoryFilter: FileCategory?,
+            sortOption: StorageSortOption
+        ): List<ScannedFileItem> {
             val filtered = items.filter { item ->
-            item.sizeBytes >= tier.minBytes && (categoryFilter == null || item.category == categoryFilter)
-        }
+                item.sizeBytes >= tier.minBytes && (categoryFilter == null || item.category == categoryFilter)
+            }
             return when (sortOption) {
-            StorageSortOption.SIZE_DESC -> filtered.sortedByDescending { it.sizeBytes }
-            StorageSortOption.NAME_ASC -> filtered.sortedBy { it.displayName.lowercase() }
-            StorageSortOption.TYPE_ASC -> filtered.sortedBy { it.mimeType.lowercase() }
-            StorageSortOption.DATE_DESC -> filtered.sortedByDescending { it.lastModifiedSeconds }
+                StorageSortOption.SIZE_DESC -> filtered.sortedByDescending { it.sizeBytes }
+                StorageSortOption.NAME_ASC -> filtered.sortedBy { it.displayName.lowercase() }
+                StorageSortOption.TYPE_ASC -> filtered.sortedBy { it.mimeType.lowercase() }
+                StorageSortOption.DATE_DESC -> filtered.sortedByDescending { it.lastModifiedSeconds }
+            }
         }
-    }
-            fun filterItems(
+
+        fun filterItems(
             items: List<ScannedFileItem>,
             tier: StorageFilterTier,
             categoryFilter: FileCategory?
