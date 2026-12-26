@@ -76,12 +76,11 @@ fun BansilCareApp() {
             "feature/charging",
             "feature/speed",
             "feature/screentime",
+            "feature/scrollsense",
+            "feature/permissions",
             "feature/live_indicators"
-            "feature/scrollsense"
-            "feature/permissions"
         )
     }
-
 
     LaunchedEffect(pendingNotice) {
         pendingNotice?.let {
