@@ -33,6 +33,9 @@ import `in`.bansil.care.features.tools.ToolsMenuScreen
 import `in`.bansil.care.features.cachecleaner.AppCacheCleanerScreen
 import `in`.bansil.care.features.ramoptimizer.RamOptimizerScreen
 import `in`.bansil.care.features.checkup.PhoneCheckupScreen
+import `in`.bansil.care.features.battery.BatteryHealthScreen
+import `in`.bansil.care.features.permissions.PermissionCentreScreen
+import `in`.bansil.care.features.scrollsense.ScrollSenseScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +77,8 @@ fun BansilCareApp() {
             "feature/speed",
             "feature/screentime",
             "feature/live_indicators"
+            "feature/scrollsense"
+            "feature/permissions"
         )
     }
 
@@ -157,11 +162,7 @@ fun BansilCareApp() {
                 StorageCleanerScreen(onBack = { navController.popBackStack() })
             }
             composable("feature/battery") {
-                BatteryMonitorScreen(
-                    isChargingFocusMode = false,
-                    onOpenLiveIndicators = { navController.navigate("feature/live_indicators") },
-                    onBack = { navController.popBackStack() }
-                )
+                BatteryHealthScreen(onBack = { navController.popBackStack() })
             }
             composable("feature/charging") {
                 BatteryMonitorScreen(
@@ -182,6 +183,13 @@ fun BansilCareApp() {
             composable("feature/live_indicators") {
                 LiveIndicatorsSettingsScreen(onBack = { navController.popBackStack() })
             }
+            composable("feature/scrollsense") {
+            ScrollSenseScreen(onBack = { navController.popBackStack() })
+            }
+            composable("feature/permissions") {
+            PermissionCentreScreen(onBack = { navController.popBackStack() })
+            }
+
         }
     }
 }

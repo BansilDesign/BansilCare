@@ -55,15 +55,27 @@ fun PhoneCheckupScreen(onBack: () -> Unit) {
         checks = checks.map { if (it.id == id) it.copy(status = status, detail = detail) else it }
     }
 
+    var isRunningAutoChecks by remember { mutableStateOf(false) }
+
     fun runAutomaticSuite() {
-        val autoResults = engine.runAllAutomaticChecks().associateBy { it.id }
-        checks = checks.map { autoResults[it.id] ?: it }
+        if (isRunningAutoChecks) return
+        scope.launch {
+            isRunningAutoChecks = true
+            val autoResults = withContext(Dispatchers.IO) {
+                runCatching { engine.runAllAutomaticChecks().associateBy { it.id } }.getOrDefault(emptyMap())
+            }
+            if (isRunningAutoChecks && autoResults.isNotEmpty()) {
+                checks = checks.map { autoResults[it.id] ?: it }
+            }
+            isRunningAutoChecks = false
+        }
     }
 
-    // Run automatic hardware/OS checks on screen entry
+    // Run automatic hardware/OS checks asynchronously on screen entry
     LaunchedEffect(Unit) {
         runAutomaticSuite()
     }
+
 
     // Runtime permission launchers for interactive Camera & Microphone checks
     val micPermissionLauncher = rememberLauncherForActivityResult(
@@ -395,11 +407,12 @@ val scope = rememberCoroutineScope()
 val focusRequester = remember { FocusRequester() }
 var detectedKeyPress by remember { mutableStateOf(false) }
 var touchConfirmed by remember { mutableStateOf(false) }
-LaunchedEffect(item.id) {
-if (item.id == "int_buttons") {
-runCatching { focusRequester.requestFocus() }
-}
-}
+    LaunchedEffect(item.id) {
+        if (item.id == "int_buttons") {
+            delay(150L)
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
 AlertDialog(
 onDismissRequest = onDismiss,
 containerColor = BansilColors.PrimaryCard,

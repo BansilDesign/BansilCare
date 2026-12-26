@@ -2,42 +2,18 @@ package `in`.bansil.care.features.dashboard
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.CheckCircleOutline
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,8 +21,18 @@ import `in`.bansil.care.R
 import `in`.bansil.care.core.common.DeviceTelemetryProvider
 import `in`.bansil.care.core.design.BansilColors
 import `in`.bansil.care.core.design.BansilTokens
-import `in`.bansil.care.core.design.components.CircularHealthGauge
+import `in`.bansil.care.core.design.animation.CleaningAnimationVisualizer
+import `in`.bansil.care.core.design.animation.CleaningSoundEngine
 import `in`.bansil.care.core.design.components.LiquidGlassCard
+import `in`.bansil.care.features.livemonitor.LiveIndicatorConfig
+import `in`.bansil.care.features.livemonitor.LiveMonitorPreferencesRepository
+import `in`.bansil.care.features.ramoptimizer.OptimizationMode
+import `in`.bansil.care.features.ramoptimizer.OptimizationProgressEvent
+import `in`.bansil.care.features.ramoptimizer.RamOptimizationReport
+import `in`.bansil.care.features.ramoptimizer.RamOptimizerEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeDashboardScreen(
@@ -54,12 +40,51 @@ fun HomeDashboardScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val snapshot by viewModel.telemetry.collectAsState()
-    val isScanning by viewModel.isScanning.collectAsState()
-    val lastAudit by viewModel.lastAudit.collectAsState()
+    val optimizerEngine = remember { RamOptimizerEngine(context) }
+    val prefsRepo = remember { LiveMonitorPreferencesRepository(context) }
+    val config by prefsRepo.configFlow.collectAsState(initial = LiveIndicatorConfig())
+
+    var isCleaning by remember { mutableStateOf(false) }
+    var cleanProgress by remember { mutableFloatStateOf(0f) }
+    var activeStep by remember { mutableStateOf("Ready to optimize memory") }
+    var latestReport by remember { mutableStateOf<RamOptimizationReport?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshTelemetry()
+    }
+
+    fun executeCleanMemory() {
+        if (isCleaning) return
+        scope.launch {
+            isCleaning = true
+            latestReport = null
+            CleaningSoundEngine.playSweepCue(config.cleaningSoundEnabled, config.cleaningSoundVolume)
+
+            optimizerEngine.runOptimization(OptimizationMode.STANDARD)
+                .flowOn(Dispatchers.IO)
+                .collect { event ->
+                    when (event) {
+                        is OptimizationProgressEvent.Running -> {
+                            cleanProgress = event.progress
+                            activeStep = event.activeStep
+                        }
+                        is OptimizationProgressEvent.Completed -> {
+                            cleanProgress = 1f
+                            activeStep = "Memory audit & cleanup complete"
+                            latestReport = event.report
+                            viewModel.refreshTelemetry()
+                            isCleaning = false
+                            CleaningSoundEngine.playCompletionChime(
+                                config.cleaningSoundEnabled,
+                                config.cleaningSoundVolume
+                            )
+                        }
+                    }
+                }
+        }
     }
 
     Column(
@@ -71,7 +96,7 @@ fun HomeDashboardScreen(
             .padding(horizontal = BansilTokens.SpaceMD, vertical = BansilTokens.SpaceSM),
         verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceMD)
     ) {
-        // 1. Header with Original BansilCare Logo & Settings Action
+        // 1. Header with Original BansilCare Logo & Settings Access
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -83,7 +108,6 @@ fun HomeDashboardScreen(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.height(34.dp)
             )
-
             IconButton(onClick = onOpenSettings) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
@@ -93,122 +117,106 @@ fun HomeDashboardScreen(
             }
         }
 
-        // 2. Transparent System Resource Gauge Card
-        LiquidGlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = BansilTokens.SpaceLG
-        ) {
+        // 2. Primary Memory Cleaning Card (Hero Action)
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = BansilTokens.SpaceLG) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceSM)
             ) {
-                val headroomPercent = (snapshot.freeResourceIndex * 100).toInt()
-                CircularHealthGauge(
-                    progress = snapshot.freeResourceIndex,
-                    primaryValueText = "$headroomPercent%",
-                    subtitleText = "Free Headroom"
+                CleaningAnimationVisualizer(
+                    isRunning = isCleaning,
+                    isCompleted = latestReport != null,
+                    progress = if (isCleaning || latestReport != null) cleanProgress else (snapshot.ram.usagePercent / 100f),
+                    style = config.cleaningAnimationStyle,
+                    animationEnabled = config.cleaningAnimationEnabled,
+                    statusLabel = activeStep,
+                    diameter = 148.dp
                 )
-                Text(
-                    text = snapshot.statusSummary,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = "Calculated from live free RAM & available storage",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = BansilColors.SecondaryText
-                )
-            }
-        }
 
-        // 3. Real Telemetry Audit Result Banner (Shown after Quick Boost check)
-        lastAudit?.let { audit ->
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                borderColor = BansilColors.PrimaryYellow
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(BansilTokens.SpaceSM)
+                Text(
+                    text = "${DeviceTelemetryProvider.formatBytes(snapshot.ram.availableBytes)} Free • ${DeviceTelemetryProvider.formatBytes(snapshot.ram.usedBytes)} Used of ${DeviceTelemetryProvider.formatBytes(snapshot.ram.totalBytes)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = BansilColors.PrimaryText
+                )
+
+                Button(
+                    onClick = ::executeCleanMemory,
+                    enabled = !isCleaning,
+                    shape = BansilTokens.ShapeButton,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BansilColors.PrimaryYellow,
+                        contentColor = BansilColors.PrimaryBackground
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(BansilTokens.ButtonHeightPrimary)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CheckCircleOutline,
-                        contentDescription = null,
-                        tint = BansilColors.PrimaryYellow
+                    Icon(Icons.Outlined.CleaningServices, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (isCleaning) "CLEANING MEMORY..." else "CLEAN MEMORY",
+                        fontWeight = FontWeight.Bold
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Diagnostic Refresh Complete",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "RAM Available: ${DeviceTelemetryProvider.formatBytes(audit.beforeRamAvailable)} → ${DeviceTelemetryProvider.formatBytes(audit.afterRamAvailable)} | Free Storage: ${DeviceTelemetryProvider.formatBytes(audit.storageFreeBytes)}",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    TextButton(onClick = viewModel::dismissAuditBanner) {
-                        Text("OK", color = BansilColors.PrimaryYellow)
-                    }
                 }
             }
         }
 
-        // 4. RAM & Storage Telemetry Cards
+        // 3. Before-and-After Result Banner
+        latestReport?.let { rep ->
+            val diff = rep.afterAvailableBytes - rep.beforeAvailableBytes
+            val diffText = when {
+                diff > 0L -> "+${DeviceTelemetryProvider.formatBytes(diff)} available RAM"
+                diff < 0L -> "${DeviceTelemetryProvider.formatBytes(diff)} (OS allocation active)"
+                else -> "0 B change (RAM steady)"
+            }
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), borderColor = BansilColors.PrimaryYellow) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Memory Check Complete • $diffText",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = BansilColors.PrimaryYellow
+                    )
+                    Text(text = rep.summaryMessage, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
+        // 4. Compact RAM & Storage Cards
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(BansilTokens.SpaceSM)
         ) {
-            TelemetryMetricCard(
-                title = "RAM Usage",
+            CompactMetricCard(
+                title = "RAM",
                 icon = Icons.Outlined.Memory,
                 percent = snapshot.ram.usagePercent,
-                primaryStat = "${DeviceTelemetryProvider.formatBytes(snapshot.ram.usedBytes)} / ${DeviceTelemetryProvider.formatBytes(snapshot.ram.totalBytes)}",
-                secondaryStat = "${DeviceTelemetryProvider.formatBytes(snapshot.ram.availableBytes)} available",
+                detail = "${DeviceTelemetryProvider.formatBytes(snapshot.ram.availableBytes)} available",
                 modifier = Modifier.weight(1f)
             )
-
-            TelemetryMetricCard(
+            CompactMetricCard(
                 title = "Storage",
                 icon = Icons.Outlined.Storage,
                 percent = snapshot.storage.usagePercent,
-                primaryStat = "${DeviceTelemetryProvider.formatBytes(snapshot.storage.usedBytes)} / ${DeviceTelemetryProvider.formatBytes(snapshot.storage.totalBytes)}",
-                secondaryStat = "${DeviceTelemetryProvider.formatBytes(snapshot.storage.freeBytes)} free",
+                detail = "${DeviceTelemetryProvider.formatBytes(snapshot.storage.freeBytes)} free",
                 modifier = Modifier.weight(1f)
             )
         }
 
-        // 5. Prominent Quick Boost / Diagnostic Action Button
-        Button(
-            onClick = viewModel::runQuickDiagnosticCheck,
-            enabled = !isScanning,
-            shape = BansilTokens.ShapeButton,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = BansilColors.PrimaryYellow,
-                contentColor = BansilColors.PrimaryBackground,
-                disabledContainerColor = BansilColors.SecondarySurface,
-                disabledContentColor = BansilColors.SecondaryText
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(BansilTokens.ButtonHeightPrimary)
-        ) {
-            if (isScanning) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    color = BansilColors.PrimaryYellow,
-                    strokeWidth = 2.dp
+        // 5. Secondary Free Headroom Summary Bar
+        val headroomPct = (snapshot.freeResourceIndex * 100).toInt()
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = BansilTokens.SpaceSM) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Free Headroom Index", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "$headroomPct% • ${snapshot.statusSummary}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = BansilColors.PrimaryYellow
                 )
-                Spacer(modifier = Modifier.width(BansilTokens.SpaceXS))
-                Text("Measuring System State...", fontWeight = FontWeight.SemiBold)
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.Bolt,
-                    contentDescription = null,
-                    modifier = Modifier.size(BansilTokens.IconSizeMD)
-                )
-                Spacer(modifier = Modifier.width(BansilTokens.SpaceXS))
-                Text("Quick Boost & Audit", fontWeight = FontWeight.Bold)
             }
         }
 
@@ -217,44 +225,34 @@ fun HomeDashboardScreen(
 }
 
 @Composable
-private fun TelemetryMetricCard(
+    private fun CompactMetricCard(
     title: String,
     icon: ImageVector,
     percent: Int,
-    primaryStat: String,
-    secondaryStat: String,
+    detail: String,
     modifier: Modifier = Modifier
-) {
-    LiquidGlassCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceXS)) {
+    ) {
+        LiquidGlassCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = BansilColors.PrimaryYellow,
-                modifier = Modifier.size(BansilTokens.IconSizeMD)
-            )
-        Text(
-        text = "$percent%",
-        style = MaterialTheme.typography.titleMedium,
-        color = BansilColors.PrimaryYellow
-        )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = BansilColors.PrimaryYellow, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            }
+            Text("$percent%", style = MaterialTheme.typography.titleMedium, color = BansilColors.PrimaryYellow)
         }
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
-        LinearProgressIndicator(
-        progress = { (percent / 100f).coerceIn(0f, 1f) },
-               modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp),
+            LinearProgressIndicator(
+                progress = { (percent / 100f).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
                 color = BansilColors.PrimaryYellow,
                 trackColor = BansilColors.SecondarySurface
             )
-                Text(text = primaryStat, style = MaterialTheme.typography.bodyMedium)
-                Text(text = secondaryStat, style = MaterialTheme.typography.labelMedium)
-         }
-     }
- }
+            Text(detail, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}

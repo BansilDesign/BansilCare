@@ -207,24 +207,40 @@ item.copy(status = CheckStatus.NORMAL, detail = "GPS location provider enabled")
 item.copy(status = CheckStatus.ISSUE_DETECTED, detail = "Location / GPS is turned OFF in system settings")
 }
 }
-private fun checkWifi(item: DiagnosticCheckItem): DiagnosticCheckItem {
-val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-?: return item.copy(status = CheckStatus.NOT_SUPPORTED, detail = "Wi-Fi hardware unavailable")
-return if (wm.isWifiEnabled) {
-item.copy(status = CheckStatus.NORMAL, detail = "Wi-Fi radio active")
-} else {
-item.copy(status = CheckStatus.ISSUE_DETECTED, detail = "Wi-Fi is currently turned OFF")
+    private fun checkWifi(item: DiagnosticCheckItem): DiagnosticCheckItem {
+        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        ?: return item.copy(status = CheckStatus.NOT_SUPPORTED, detail = "Wi-Fi hardware unavailable")
+        return if (wm.isWifiEnabled) {
+        item.copy(status = CheckStatus.NORMAL, detail = "Wi-Fi radio active")
+    } else {
+    item.copy(status = CheckStatus.ISSUE_DETECTED, detail = "Wi-Fi is currently turned OFF")
+    }
 }
-}
-private fun checkBluetooth(item: DiagnosticCheckItem): DiagnosticCheckItem {
-val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-val adapter = bm?.adapter ?: return item.copy(status = CheckStatus.NOT_SUPPORTED, detail = "Bluetooth hardware unavailable")
-return if (adapter.isEnabled) {
-item.copy(status = CheckStatus.NORMAL, detail = "Bluetooth radio enabled")
-} else {
-item.copy(status = CheckStatus.NOT_TESTED, detail = "Bluetooth radio supported (currently OFF)")
-}
-}
+    private fun checkBluetooth(item: DiagnosticCheckItem): DiagnosticCheckItem {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return item.copy(
+                status = CheckStatus.PERMISSION_REQUIRED,
+                detail = "Nearby Devices permission required to inspect Bluetooth state"
+            )
+        }
+        return runCatching {
+            val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+            val adapter = bm?.adapter ?: return item.copy(
+                status = CheckStatus.NOT_SUPPORTED,
+                detail = "Bluetooth hardware unavailable"
+            )
+            if (adapter.isEnabled) {
+                item.copy(status = CheckStatus.NORMAL, detail = "Bluetooth radio enabled")
+            } else {
+                item.copy(status = CheckStatus.NOT_TESTED, detail = "Bluetooth radio supported (currently OFF)")
+            }
+        }.getOrElse {
+            item.copy(status = CheckStatus.PERMISSION_REQUIRED, detail = "Bluetooth state restricted by OS")
+        }
+    }
+
 // Hardware helpers for interactive tests
 fun triggerTestVibration(): Boolean {
 return runCatching {

@@ -28,6 +28,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import `in`.bansil.care.core.design.BansilColors
 import `in`.bansil.care.core.design.BansilTokens
 import `in`.bansil.care.core.design.components.LiquidGlassCard
+import `in`.bansil.care.features.scrollsense.ScrollSenseAccessibilityService
+import `in`.bansil.care.features.scrollsense.ScrollSenseConfig
+import `in`.bansil.care.features.scrollsense.ScrollSenseRepository
 import kotlinx.coroutines.launch
 
 @Composable
@@ -36,6 +39,11 @@ fun LiveIndicatorsSettingsScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val repo = remember { LiveMonitorPreferencesRepository(context) }
     val config by repo.configFlow.collectAsState(initial = LiveIndicatorConfig())
+
+    val scrollRepo = remember { ScrollSenseRepository(context) }
+    val scrollConfig by scrollRepo.configFlow.collectAsState(initial = ScrollSenseConfig())
+    val isScrollServiceConnected by ScrollSenseAccessibilityService.isServiceConnected.collectAsState()
+    val isServiceActuallyRunning by LiveMonitorController.isServiceRunning.collectAsState()
 
     var hasNotificationPermission by remember {
         mutableStateOf(
@@ -46,6 +54,7 @@ fun LiveIndicatorsSettingsScreen(onBack: () -> Unit) {
     }
     var hasOverlayPermission by remember { mutableStateOf(LiveMonitorController.canDrawOverlays(context)) }
     var permissionNotice by remember { mutableStateOf<String?>(null) }
+    var recoveryFeedback by remember { mutableStateOf<String?>(null) }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -56,7 +65,6 @@ fun LiveIndicatorsSettingsScreen(onBack: () -> Unit) {
         }
     }
 
-    // Re-check permissions if user returns from Android Settings or revokes access
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         hasOverlayPermission = LiveMonitorController.canDrawOverlays(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -97,7 +105,7 @@ fun LiveIndicatorsSettingsScreen(onBack: () -> Unit) {
                     tint = BansilColors.PrimaryText
                 )
             }
-            Text("Live Status Indicators", style = MaterialTheme.typography.titleLarge)
+            Text("Background & Restart Protection", style = MaterialTheme.typography.titleLarge)
         }
 
         permissionNotice?.let { msg ->
@@ -183,27 +191,106 @@ fun LiveIndicatorsSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        // 3. INTERNET SPEED FORMAT
-        SectionLabel("INTERNET SPEED FORMAT")
+        // 3. CENTRAL RESTART PROTECTION & RECOVERY
+        SectionLabel("RESTART PROTECTION & RECOVERY")
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceXS)) {
-                SpeedDisplayFormat.entries.forEach { format ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = config.speedFormat == format,
-                            onClick = { applyConfigChange { it.copy(speedFormat = format) } },
-                            colors = RadioButtonDefaults.colors(selectedColor = BansilColors.PrimaryYellow)
-                        )
-                        Spacer(Modifier.width(BansilTokens.SpaceXS))
-                        Text(text = format.label, style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
-        }
-        // 4. CHARGING INFORMATION
+            Column(verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceSM)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+Text("Live Monitor Service Status", style = MaterialTheme.typography.titleMedium)
+Text(
+text = if (isServiceActuallyRunning) "RUNNING" else "STOPPED",
+style = MaterialTheme.typography.labelMedium,
+color = if (isServiceActuallyRunning) BansilColors.PrimaryYellow else BansilColors.SecondaryText,
+fontWeight = FontWeight.Bold
+)
+}
+HorizontalDivider(color = BansilColors.Border)
+Row(
+modifier = Modifier.fillMaxWidth(),
+horizontalArrangement = Arrangement.SpaceBetween,
+verticalAlignment = Alignment.CenterVertically
+) {
+Text("ScrollSense Accessibility Status", style = MaterialTheme.typography.titleMedium)
+Text(
+text = if (isScrollServiceConnected) "CONNECTED" else "DISCONNECTED",
+style = MaterialTheme.typography.labelMedium,
+color = if (isScrollServiceConnected) BansilColors.PrimaryYellow else BansilColors.SecondaryText,
+fontWeight = FontWeight.Bold
+)
+}
+HorizontalDivider(color = BansilColors.Border)
+ToggleRow(
+title = "Internet Speed Restart Protection",
+subtitle = "Automatically restore speed monitor after device reboot",
+checked = config.internetRestartProtection,
+onCheckedChange = { enabled ->
+applyConfigChange { it.copy(internetRestartProtection = enabled) }
+}
+)
+HorizontalDivider(color = BansilColors.Border)
+ToggleRow(
+title = "Charging Monitor Restart Protection",
+subtitle = "Automatically restore charging monitor after device reboot",
+checked = config.chargingRestartProtection,
+onCheckedChange = { enabled ->
+applyConfigChange { it.copy(chargingRestartProtection = enabled) }
+}
+)
+HorizontalDivider(color = BansilColors.Border)
+ToggleRow(
+title = "ScrollSense Restart Protection",
+subtitle = "Preserve ScrollSense tracking preference across device reboots",
+checked = scrollConfig.restartProtection,
+onCheckedChange = { enabled ->
+scope.launch {
+scrollRepo.updateConfig { it.copy(restartProtection = enabled) }
+}
+}
+)
+Button(
+onClick = {
+val result = LiveMonitorController.recoverAndRestartService(context, config)
+recoveryFeedback = result.message
+},
+modifier = Modifier.fillMaxWidth(),
+colors = ButtonDefaults.buttonColors(
+containerColor = BansilColors.SecondarySurface,
+contentColor = BansilColors.PrimaryYellow
+),
+shape = BansilTokens.ShapeButton
+) {
+Text("Restart Monitoring", fontWeight = FontWeight.Bold)
+}
+recoveryFeedback?.let {
+Text(text = it, style = MaterialTheme.typography.bodyMedium, color = BansilColors.PrimaryYellow)
+}
+}
+}
+// 4. INTERNET SPEED FORMAT
+SectionLabel("INTERNET SPEED FORMAT")
+LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+Column(verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceXS)) {
+SpeedDisplayFormat.entries.forEach { format ->
+Row(
+modifier = Modifier.fillMaxWidth(),
+verticalAlignment = Alignment.CenterVertically
+) {
+RadioButton(
+selected = config.speedFormat == format,
+onClick = { applyConfigChange { it.copy(speedFormat = format) } },
+colors = RadioButtonDefaults.colors(selectedColor = BansilColors.PrimaryYellow)
+)
+Spacer(Modifier.width(BansilTokens.SpaceXS))
+Text(text = format.label, style = MaterialTheme.typography.titleMedium)
+}
+}
+}
+}
+// 5. CHARGING INFORMATION
 SectionLabel("CHARGING INFORMATION")
 LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
 Column(verticalArrangement = Arrangement.spacedBy(BansilTokens.SpaceSM)) {

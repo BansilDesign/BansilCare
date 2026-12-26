@@ -47,6 +47,11 @@ class BootCompletedReceiver : BroadcastReceiver() {
             } finally {
                 pendingResult.finish()
             }
+                val scrollRepo = `in`.bansil.care.features.scrollsense.ScrollSenseRepository(appContext)
+                val scrollCfg = scrollRepo.configFlow.first()
+                if (scrollCfg.trackingEnabled && !scrollCfg.restartProtection) {
+                scrollRepo.updateConfig { it.copy(trackingEnabled = false) }
+            }
         }
     }
 }

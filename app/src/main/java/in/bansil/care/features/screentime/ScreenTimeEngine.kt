@@ -44,54 +44,34 @@ class ScreenTimeEngine(private val context: Context) {
         val startMs = computeWindowStartMillis(now, window.daysBack)
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
 
+        // 1. Authoritative foreground duration per package across window
+        val aggregatedStats = usm.queryAndAggregateUsageStats(startMs, now)
+        val accumulatedMillis = mutableMapOf<String, Long>()
+        aggregatedStats.forEach { (pkg, stats) ->
+            if (stats.totalTimeInForeground >= 1000L) {
+                accumulatedMillis[pkg] = stats.totalTimeInForeground
+            }
+        }
+
+        // 2. Count device unlocks via UsageEvents
         val events = usm.queryEvents(startMs, now)
         val event = UsageEvents.Event()
-
-        val activeStarts = mutableMapOf<String, Long>()
-        val accumulatedMillis = mutableMapOf<String, Long>()
         var unlocks = 0
-
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            val pkg = event.packageName ?: continue
-
-            when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> {
-                    if (!activeStarts.containsKey(pkg)) {
-                        activeStarts[pkg] = event.timeStamp
-                    }
-                }
-                UsageEvents.Event.ACTIVITY_PAUSED,
-                UsageEvents.Event.ACTIVITY_STOPPED -> {
-                    val start = activeStarts.remove(pkg)
-                    if (start != null && event.timeStamp >= start) {
-                        accumulatedMillis[pkg] = (accumulatedMillis[pkg] ?: 0L) + (event.timeStamp - start)
-                    }
-                }
-                UsageEvents.Event.KEYGUARD_HIDDEN -> {
-                    unlocks++
-                }
+            if (event.eventType == UsageEvents.Event.KEYGUARD_HIDDEN) {
+                unlocks++
             }
         }
 
-        // Close any currently open foreground session up to 'now'
-        activeStarts.forEach { (pkg, start) ->
-            if (now >= start) {
-                accumulatedMillis[pkg] = (accumulatedMillis[pkg] ?: 0L) + (now - start)
-            }
-        }
-
-        // Subtract ONLY recorded Desk Clock / AOD sessions, keeping normal BansilCare usage intact
+        // 3. Subtract ONLY recorded Desk Clock / AOD sessions if enabled
         if (excludeDeskClockOnly) {
             val deskClockMillis = DeskClockSessionTracker.getDeskClockDurationInWindow(context, startMs, now)
             listOf(context.packageName, "${context.packageName}.debug").forEach { pkgKey ->
                 accumulatedMillis[pkgKey]?.let { currentMs ->
                     val remaining = (currentMs - deskClockMillis).coerceAtLeast(0L)
-                    if (remaining >= 1000L) {
-                        accumulatedMillis[pkgKey] = remaining
-                    } else {
-                        accumulatedMillis.remove(pkgKey)
-                    }
+                    if (remaining >= 1000L) accumulatedMillis[pkgKey] = remaining
+                    else accumulatedMillis.remove(pkgKey)
                 }
             }
         }
