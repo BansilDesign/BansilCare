@@ -346,10 +346,11 @@ SimpleSwitchRow("Hide Outside Supported Feeds", config.hideOutsideSupportedFeeds
 }
 @Composable
 private fun ScrollSenseWeeklyReportTab(
-todayStats: DailyScrollStats,
-history: List,
-onResetClick: () -> Unit
+    todayStats: DailyScrollStats,
+    history: List<DailyScrollStats>,
+    onResetClick: () -> Unit
 ) {
+
 val allDays = remember(todayStats, history) { (history + todayStats).takeLast(7) }
 val weeklyTotal = allDays.sumOf { it.totalVideos }
 val dailyAvg = if (allDays.isNotEmpty()) weeklyTotal / allDays.size else 0
