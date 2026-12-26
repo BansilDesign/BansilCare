@@ -37,6 +37,9 @@ import `in`.bansil.care.core.design.BansilTokens
 import `in`.bansil.care.core.design.components.CircularHealthGauge
 import `in`.bansil.care.core.design.components.LiquidGlassCard
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PhoneCheckupScreen(onBack: () -> Unit) {
@@ -57,19 +60,19 @@ fun PhoneCheckupScreen(onBack: () -> Unit) {
 
     var isRunningAutoChecks by remember { mutableStateOf(false) }
 
-    fun runAutomaticSuite() {
-        if (isRunningAutoChecks) return
-        scope.launch {
-            isRunningAutoChecks = true
-            val autoResults = withContext(Dispatchers.IO) {
-                runCatching { engine.runAllAutomaticChecks().associateBy { it.id } }.getOrDefault(emptyMap())
-            }
-            if (isRunningAutoChecks && autoResults.isNotEmpty()) {
-                checks = checks.map { autoResults[it.id] ?: it }
-            }
-            isRunningAutoChecks = false
+fun runAutomaticSuite() {
+    if (isRunningAutoChecks) return
+    scope.launch {
+        isRunningAutoChecks = true
+        val autoResults: Map<String, DiagnosticCheckItem> = withContext(Dispatchers.IO) {
+            runCatching { engine.runAllAutomaticChecks().associateBy { it.id } }.getOrDefault(emptyMap())
         }
+        if (isRunningAutoChecks && autoResults.isNotEmpty()) {
+            checks = checks.map { autoResults[it.id] ?: it }
+        }
+        isRunningAutoChecks = false
     }
+}
 
     // Run automatic hardware/OS checks asynchronously on screen entry
     LaunchedEffect(Unit) {

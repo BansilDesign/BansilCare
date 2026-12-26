@@ -286,20 +286,21 @@ val fb = counts[ScrollPlatform.FACEBOOK_REELS] ?: 0
 val sc = counts[ScrollPlatform.SNAPCHAT_SPOTLIGHT] ?: 0
 return "$dateKey:$ig:$yt:$tt:$fb:$sc"
 }
-fun parseWeeklyCsv(csv: String): List {
-return csv.split(";").filter { it.isNotBlank() }.mapNotNull { row ->
-val parts = row.split(":")
-if (parts.size == 6) {
-val map = mapOf(
-ScrollPlatform.INSTAGRAM_REELS to (parts[1].toIntOrNull() ?: 0),
-ScrollPlatform.YOUTUBE_SHORTS to (parts[2].toIntOrNull() ?: 0),
-ScrollPlatform.TIKTOK to (parts[3].toIntOrNull() ?: 0),
-ScrollPlatform.FACEBOOK_REELS to (parts[4].toIntOrNull() ?: 0),
-ScrollPlatform.SNAPCHAT_SPOTLIGHT to (parts[5].toIntOrNull() ?: 0)
-)
-DailyScrollStats(parts[0], map, 0, 0, 0L)
-} else null
-}
-}
+        fun parseWeeklyCsv(csv: String): List<DailyScrollStats> {
+            return csv.split(";").filter { it.isNotBlank() }.mapNotNull { row ->
+                val parts = row.split(":")
+                if (parts.size == 6) {
+                    val map = mapOf(
+                        ScrollPlatform.INSTAGRAM_REELS to (parts[1].toIntOrNull() ?: 0),
+                        ScrollPlatform.YOUTUBE_SHORTS to (parts[2].toIntOrNull() ?: 0),
+                        ScrollPlatform.TIKTOK to (parts[3].toIntOrNull() ?: 0),
+                        ScrollPlatform.FACEBOOK_REELS to (parts[4].toIntOrNull() ?: 0),
+                        ScrollPlatform.SNAPCHAT_SPOTLIGHT to (parts[5].toIntOrNull() ?: 0)
+                    )
+                    DailyScrollStats(parts[0], map, 0, 0, 0L)
+                } else null
+            }
+        }
+
 }
 }
